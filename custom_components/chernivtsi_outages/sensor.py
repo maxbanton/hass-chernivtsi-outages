@@ -1,4 +1,5 @@
 """Sensors: scheduled state, next outage, when power is back, scheduled hours."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -33,9 +34,7 @@ async def async_setup_entry(
             NextOutageSensor(coordinator, group),
             PowerBackSensor(coordinator, group),
             HoursSensor(coordinator, group, "outage_hours", Slot.OFF),
-            HoursSensor(
-                coordinator, group, "possible_outage_hours", Slot.MAYBE, enabled=False
-            ),
+            HoursSensor(coordinator, group, "possible_outage_hours", Slot.MAYBE, enabled=False),
             ChangedSensor(coordinator, group),
         )
     )

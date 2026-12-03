@@ -1,4 +1,5 @@
 """HTTP access to the schedule page and the Telegram channel."""
+
 from __future__ import annotations
 
 import aiohttp

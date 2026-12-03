@@ -1,4 +1,5 @@
 """Config flow: pick the outage groups to follow."""
+
 from __future__ import annotations
 
 from typing import Any

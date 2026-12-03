@@ -1,4 +1,5 @@
 """Serve the schedule card and load it on the dashboards."""
+
 from __future__ import annotations
 
 import hashlib

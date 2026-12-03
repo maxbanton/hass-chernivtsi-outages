@@ -1,4 +1,5 @@
 """Parsers for the oblenergo schedule page and the oblenergo Telegram channel."""
+
 from __future__ import annotations
 
 import html as htmllib
@@ -89,7 +90,10 @@ class Post:
         if self.groups is None:
             return None
         return DaySchedule(
-            self.day, dict(self.groups), source=SOURCE_TELEGRAM, updated=self.posted,
+            self.day,
+            dict(self.groups),
+            source=SOURCE_TELEGRAM,
+            updated=self.posted,
             degraded=True,
         )
 

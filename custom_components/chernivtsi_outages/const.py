@@ -1,4 +1,5 @@
 """Constants for Chernivtsi Power Outages."""
+
 from __future__ import annotations
 
 from datetime import timedelta

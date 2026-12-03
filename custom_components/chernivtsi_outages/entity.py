@@ -1,4 +1,5 @@
 """Base entity: one device per outage group."""
+
 from __future__ import annotations
 
 from datetime import datetime

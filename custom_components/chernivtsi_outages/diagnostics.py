@@ -3,6 +3,7 @@
 Nothing here is secret: the schedule is public and the entry holds only the
 chosen groups.
 """
+
 from __future__ import annotations
 
 from typing import Any

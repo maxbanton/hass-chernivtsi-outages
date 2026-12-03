@@ -1,4 +1,5 @@
 """Schedule model: half-hour slots in Kyiv time and the periods they form."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence

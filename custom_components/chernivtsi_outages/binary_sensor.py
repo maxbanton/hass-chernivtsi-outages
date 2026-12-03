@@ -1,4 +1,5 @@
 """Binary sensor: power is scheduled right now."""
+
 from __future__ import annotations
 
 from homeassistant.components.binary_sensor import BinarySensorEntity

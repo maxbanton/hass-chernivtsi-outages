@@ -4,6 +4,7 @@ The oblenergo page is an uncached PHP page and every install multiplies what we
 ask of it, so it is fetched only when the oblenergo Telegram channel announces a
 schedule, plus a slow safety fetch. Slot boundaries are computed locally.
 """
+
 from __future__ import annotations
 
 import logging
@@ -421,8 +422,10 @@ class OutageCoordinator(DataUpdateCoordinator[dict[date, DaySchedule]]):
         post = self._expect
         if post is None or post.groups is None or url != self._expected_url(now):
             return
-        if schedule is not None and schedule.day == post.day and all(
-            _powered(post.groups[g]) == _powered(schedule.groups[g]) for g in GROUPS
+        if (
+            schedule is not None
+            and schedule.day == post.day
+            and all(_powered(post.groups[g]) == _powered(schedule.groups[g]) for g in GROUPS)
         ):
             self._expect = None
             return

@@ -1,4 +1,5 @@
 """Event entity: the schedule was published or changed."""
+
 from __future__ import annotations
 
 from homeassistant.components.event import EventEntity
