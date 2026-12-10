@@ -6,12 +6,13 @@ from datetime import date, datetime, timedelta
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import (
+
+from custom_components.chernivtsi_outages.const import CONF_GROUPS, DOMAIN, KYIV
+
+from .framework import (
     MockConfigEntry,
     async_fire_time_changed,
 )
-
-from custom_components.chernivtsi_outages.const import CONF_GROUPS, DOMAIN, KYIV
 
 DAY = date(2026, 11, 3)
 TOMORROW = DAY + timedelta(days=1)

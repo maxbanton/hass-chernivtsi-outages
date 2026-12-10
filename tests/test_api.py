@@ -7,9 +7,10 @@ import asyncio
 import aiohttp
 import pytest
 import pytest_asyncio
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.chernivtsi_outages.api import Client, FetchError
+
+from .framework import AiohttpClientMocker
 
 URL = "https://example.test/page"
 
