@@ -58,7 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: OutageConfigEntry) -> bo
     wanted = {device_identifier(group) for group in coordinator.groups}
     for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
         if not device.identifiers & wanted:
-            registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+            registry.async_remove_device(device.id)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(
