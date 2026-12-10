@@ -168,17 +168,20 @@ async def test_changing_groups_adds_and_removes_devices(
     hass: HomeAssistant, web: FakeWeb, freezer: FrozenDateTimeFactory
 ) -> None:
     entry = await _real_day(hass, web, freezer)
-    devices = dr.async_get(hass)
+
+    def device(group: int) -> dr.DeviceEntry | None:
+        entries = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        return next((d for d in entries if device_identifier(group) in d.identifiers), None)
+
     hass.config_entries.async_update_entry(entry, options={CONF_GROUPS: [1, 12]})
     await hass.async_block_till_done()
     assert state(hass, "sensor.outage_group_1_schedule_now").state == "on"
-    assert devices.async_get_device({device_identifier(1)})
+    assert device(1)
 
     hass.config_entries.async_update_entry(entry, options={CONF_GROUPS: [1]})
     await hass.async_block_till_done()
-    assert devices.async_get_device({device_identifier(12)}) is None
-    device = devices.async_get_device({device_identifier(1)})
-    assert device.configuration_url == "https://oblenergo.cv.ua/shutdowns/"
+    assert device(12) is None
+    assert device(1).configuration_url == "https://oblenergo.cv.ua/shutdowns/"
 
 
 async def test_unload_and_remove(
