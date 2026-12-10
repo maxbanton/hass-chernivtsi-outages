@@ -4,7 +4,7 @@
 // live in outages-card-logic.js, loaded with this file's version query so an update
 // never pairs this card with a cached old copy.
 
-const { changedWhen, countdown, formatClock, kyivMinutes, minutes, nextEvent, outageMarks } = await import(
+const { changedWhen, countdown, formatClock, kyivMinutes, minutes, nextEvent, outageMarks, placeTimes } = await import(
   `./outages-card-logic.js${new URL(import.meta.url).search}`
 );
 
@@ -159,10 +159,18 @@ const STYLE = `
     position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px;
     border-radius: 1px; background: var(--primary-text-color); pointer-events: none;
   }
-  .ticks { position: relative; height: 16px; color: var(--secondary-text-color); font-size: 11px; line-height: 16px; }
-  .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-  .ticks span:first-child { transform: none; }
-  .ticks span:last-child { transform: translateX(-100%); }
+  .ruler { position: relative; height: 6px; margin-top: 2px; }
+  .ruler i { position: absolute; top: 0; width: 1px; height: 3px; background: var(--secondary-text-color); opacity: 0.5; }
+  .ruler i.major { height: 6px; opacity: 0.8; }
+  .ruler i:last-child { margin-left: -1px; }
+  .under {
+    position: relative; height: 16px; color: var(--secondary-text-color);
+    font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums;
+  }
+  .under span { position: absolute; white-space: nowrap; }
+  .under.ticks span { transform: translateX(-50%); }
+  .under.ticks span:first-child { transform: none; }
+  .under.ticks span:last-child { transform: translateX(-100%); }
   .legend {
     display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 16px 16px;
     color: var(--secondary-text-color); font-size: var(--ha-font-size-s, 12px); line-height: 16px;
@@ -291,11 +299,11 @@ class ChernivtsiOutagesCard extends HTMLElement {
   }
 
   getCardSize() {
-    return 4;
+    return 7;
   }
 
   getGridOptions() {
-    return { columns: 12, min_columns: 6, rows: 4, min_rows: 3 };
+    return { columns: 12, min_columns: 6, rows: 6, min_rows: 3 };
   }
 
   // The group's Last schedule change sensor, found by its key on the same device.
@@ -338,10 +346,10 @@ class ChernivtsiOutagesCard extends HTMLElement {
     return bar;
   }
 
-  _marks(periods, now, t) {
-    const marks = outageMarks(periods, now);
-    if (!marks.length) return null;
-    const spans = marks.map((m) =>
+  // Each outage's length over its middle.
+  _lengths(outages) {
+    const t = text(this._hass);
+    return outages.map((m) =>
       el("span", {
         class: m.done ? "done" : "",
         "data-mid": String(m.mid),
@@ -350,22 +358,86 @@ class ChernivtsiOutagesCard extends HTMLElement {
         text: t.hours(formatHours(this._hass, m.hours)),
       })
     );
-    if (now !== null) this._live.marks = spans;
-    return el("div", { class: "marks" }, spans);
   }
 
+  // A published day: its outages' starts above the bar and ends under it. Until the
+  // card is laid out, and on a day whose times do not fit, the lengths above and the
+  // hour ticks under instead; _fit decides.
   _day(label, periods, now, t, missing) {
     const known = Array.isArray(periods);
     const body = known ? this._bar(periods, now, t) : el("div", { class: "empty", text: missing });
-    return el("div", { class: "day", role: "group", "aria-label": label }, [
+    const outages = known ? outageMarks(periods, now) : [];
+    const above = outages.length ? el("div", { class: now !== null ? "marks today" : "marks" }, this._lengths(outages)) : null;
+    const under = known ? el("div", { class: "under ticks" }, this._ticks()) : null;
+    const day = el("div", { class: "day", role: "group", "aria-label": label }, [
       el("div", { class: "label", text: label }),
-      known ? this._marks(periods, now, t) : null,
+      above,
       body,
+      known ? this._ruler() : null,
+      under,
     ]);
+    Object.assign(day, { outages, above, under });
+    return day;
+  }
+
+  // A short line at every hour, a longer one every six.
+  _ruler() {
+    const hours = Array.from({ length: 25 }, (_, h) =>
+      el("i", { class: h % 6 ? "" : "major", style: { left: `${(h / 24) * 100}%` } })
+    );
+    return el("div", { class: "ruler", "aria-hidden": "true" }, hours);
+  }
+
+  _ticks() {
+    return [0, 6, 12, 18, 24].map((h) => el("span", { text: formatHour(this._hass, h), style: { left: `${(h / 24) * 100}%` } }));
+  }
+
+  _fitDay(day) {
+    const { outages, above, under } = day;
+    const width = under?.clientWidth;
+    if (!width) return;
+    const measureIn = (row) => {
+      const widths = new Map();
+      return (value) => {
+        if (!widths.has(value)) {
+          const probe = el("span", { text: value, style: { visibility: "hidden" } });
+          row.append(probe);
+          widths.set(value, probe.offsetWidth);
+          probe.remove();
+        }
+        return widths.get(value);
+      };
+    };
+    const at = (value) => formatTime(this._hass, value);
+    const starts = outages.length
+      ? placeTimes(outages.map((m) => ({ text: at(m.startAt), x: m.from * width })), width, measureIn(above))
+      : null;
+    const ends = starts && placeTimes(outages.map((m) => ({ text: at(m.endAt), x: m.to * width })), width, measureIn(under));
+    if (starts && ends) {
+      above.replaceChildren(
+        ...starts.map((p, i) =>
+          el("span", {
+            class: outages[i].done ? "done" : "",
+            "data-end": String(outages[i].end),
+            style: { left: `${p.left}px`, transform: "none" },
+            text: p.text,
+          })
+        )
+      );
+      under.className = "under edges";
+      under.replaceChildren(...ends.map((p) => el("span", { text: p.text, style: { left: `${p.left}px` } })));
+      return;
+    }
+    if (above) {
+      above.replaceChildren(...this._lengths(outages));
+      fitMarks(above);
+    }
+    under.className = "under ticks";
+    under.replaceChildren(...this._ticks());
   }
 
   _fit() {
-    for (const row of this.shadowRoot.querySelectorAll(".marks")) fitMarks(row);
+    for (const day of this.shadowRoot.querySelectorAll(".day")) this._fitDay(day);
   }
 
   connectedCallback() {
@@ -410,7 +482,9 @@ class ChernivtsiOutagesCard extends HTMLElement {
     const now = kyivMinutes(new Date());
     if (live.past) live.past.style.width = `${(now / 1440) * 100}%`;
     if (live.now) live.now.style.left = `${(now / 1440) * 100}%`;
-    for (const mark of live.marks || []) mark.classList.toggle("done", Number(mark.dataset.end) <= now);
+    for (const mark of this.shadowRoot.querySelectorAll(".marks.today span")) {
+      mark.classList.toggle("done", Number(mark.dataset.end) <= now);
+    }
     if (live.summary) live.summary.textContent = this._summary(state.attributes, now, t);
     if (live.changed) live.changed.textContent = this._changedText(t) || "";
   }
@@ -447,11 +521,6 @@ class ChernivtsiOutagesCard extends HTMLElement {
       }
     });
 
-    const ticks = el(
-      "div",
-      { class: "ticks", "aria-hidden": "true" },
-      [0, 6, 12, 18, 24].map((h) => el("span", { text: formatHour(this._hass, h), style: { left: `${(h / 24) * 100}%` } }))
-    );
     const changed = this._changedText(t);
     const legend = el("div", { class: "legend" }, [
       ...["on", "off", "maybe"].map((s) => el("span", {}, [el("i", { class: `seg ${s}` }), document.createTextNode(t[s])])),
@@ -464,7 +533,6 @@ class ChernivtsiOutagesCard extends HTMLElement {
       el("div", { class: "timeline" }, [
         this._day(t.today, a.today, now, t, t.unknown),
         this._day(t.tomorrow, a.tomorrow, null, t, t.notPublished),
-        ticks,
       ]),
       legend,
       ...(a.degraded ? [el("div", { class: "note", text: t.degraded })] : [])

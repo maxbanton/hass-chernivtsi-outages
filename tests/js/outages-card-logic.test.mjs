@@ -11,6 +11,7 @@ import {
   mergeDays,
   nextEvent,
   outageMarks,
+  placeTimes,
 } from "../../custom_components/chernivtsi_outages/frontend/outages-card-logic.js";
 
 // A day from 48 half hour codes, as the site writes them: u on, o off, s maybe.
@@ -139,3 +140,34 @@ describe("clock", () => {
     assert.equal(kyivMinutes(new Date("2026-11-04T08:00:00Z")), at(10));
   });
 });
+
+describe("placeTimes", () => {
+  // A 240 px line: 10 px an hour. Every time is 30 px wide.
+  const measure = () => 30;
+  const at = (h) => ({ text: `${h}`, x: h * 10 });
+
+  test("each time is centred on its place", () => {
+    assert.deepEqual(placeTimes([at(10), at(14)], 240, measure).map((p) => p.left), [85, 125]);
+  });
+  test("times at the ends of the line stay inside it", () => {
+    assert.deepEqual(placeTimes([at(0), at(24)], 240, measure).map((p) => p.left), [0, 210]);
+  });
+  test("times that would touch give no placement, so the card falls back", () => {
+    assert.equal(placeTimes([at(10), at(13)], 240, measure), null);
+    assert.equal(placeTimes([at(22), at(24)], 240, measure), null);
+  });
+  test("on a phone-sized line, a day with one-hour outages gets its starts and its ends", () => {
+    const width = 360;
+    const on = (h) => ({ text: `${h}`, x: (h / 24) * width });
+    assert.notEqual(placeTimes([2, 12, 17, 23].map(on), width, measure), null);
+    assert.notEqual(placeTimes([3, 14.5, 19.5, 24].map(on), width, measure), null);
+  });
+});
+
+describe("outageMarks edges", () => {
+  test("marks carry where each outage starts and ends, and its published times", () => {
+    const [mark] = outageMarks(day("u".repeat(22) + "ooooo" + "u".repeat(21)), null);
+    assert.deepEqual([mark.from, mark.to, mark.startAt, mark.endAt], [660 / 1440, 810 / 1440, "11:00", "13:30"]);
+  });
+});
+

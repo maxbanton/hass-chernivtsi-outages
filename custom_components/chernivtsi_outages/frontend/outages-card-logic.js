@@ -85,17 +85,42 @@ export function countdown(minutesLeft) {
   return m ? [[h, "h"], [m, "min"]] : [[h, "h"]];
 }
 
-// One mark per outage of a day: where its middle is (0 to 1), its length in hours,
-// and whether it has ended by `now` (null for a day that is not today). An outage
-// across midnight gets a mark on each day, each with that day's part.
+// One mark per outage of a day: where it starts, ends and has its middle (0 to 1 of
+// the day), its start and end as published, its length in hours, and whether it has
+// ended by `now` (null for a day that is not today). An outage across midnight gets
+// a mark on each day, each with that day's part.
 export function outageMarks(periods, now) {
   return (periods || [])
     .filter((p) => p.state === "off")
     .map((p) => {
       const start = minutes(p.start);
       const end = minutes(p.end);
-      return { mid: (start + end) / 2 / DAY, hours: (end - start) / 60, end, done: now !== null && end <= now };
+      return {
+        from: start / DAY,
+        to: end / DAY,
+        mid: (start + end) / 2 / DAY,
+        startAt: p.start,
+        endAt: p.end,
+        hours: (end - start) / 60,
+        end,
+        done: now !== null && end <= now,
+      };
     });
+}
+
+// Where times go on one line `width` pixels wide: each `text` centred on its `x`,
+// kept inside the line, in order. Null when two would touch; the card then shows the
+// outage lengths and hour ticks instead. `measure(text)` gives a text's width.
+export function placeTimes(items, width, measure, gap = 6) {
+  const placed = [];
+  for (const { text, x } of items) {
+    const w = measure(text);
+    const left = Math.min(Math.max(x - w / 2, 0), width - w);
+    const last = placed[placed.length - 1];
+    if (left < 0 || (last && left < last.left + last.width + gap)) return null;
+    placed.push({ text, left, width: w });
+  }
+  return placed;
 }
 
 // When a timestamp was, in Kyiv: "today", "yesterday" or "DD.MM", and the clock time.
